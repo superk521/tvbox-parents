@@ -34,8 +34,28 @@ HEADERS = {
 }
 
 
+def normalize_url(url):
+    """把中文域名转成 punycode，避免 UnicodeEncodeError"""
+    from urllib.parse import urlsplit, urlunsplit
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+        ascii_host = host.encode("idna").decode("ascii")
+        if ascii_host == host:
+            return url
+        netloc = ascii_host
+        if parts.port:
+            netloc += ":{}".format(parts.port)
+        if parts.username:
+            netloc = parts.username + ("@" + netloc)
+        return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+    except Exception:
+        return url
+
+
 def fetch_json(url):
     """拉取并校验一个上游配置，返回解析后的 dict"""
+    url = normalize_url(url)
     req = urllib.request.Request(url, headers=HEADERS)
     # 固定 IP 的上游常用自签证书，这里跳过证书校验以兼容
     ctx = ssl.create_default_context()
