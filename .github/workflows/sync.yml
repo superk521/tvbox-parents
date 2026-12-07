@@ -1,0 +1,39 @@
+name: 同步上游配置
+
+on:
+  schedule:
+    # UTC 时间，每小时第 7 分钟跑一次，错开整点避免 GitHub 排队拥堵
+    # 对应北京时间：每小时 07 分
+    - cron: "7 * * * *"
+  # 允许在 Actions 页面点按钮手动立即同步一次
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 拉取上游并写入 tvbox_Super.json
+        run: python sync_upstream.py
+
+      - name: 提交更新（仅在内容变化时）
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tvbox_Super.json
+          if git diff --cached --quiet; then
+            echo "和上游一致，无需提交"
+          else
+            git commit -m "sync: 上游配置更新 $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git push
+          fi
